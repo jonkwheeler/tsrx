@@ -1,14 +1,15 @@
 import * as Vue from 'vue';
-import { createVaporApp, createVaporSSRApp, defineVaporAsyncComponent, ref } from 'vue';
+import { createVaporApp, defineVaporAsyncComponent, ref } from 'vue';
 import { TsrxErrorBoundary, TsrxPendingBody } from '@tsrx/vue/error-boundary';
 
 // In its own file, so the first app that renders the boundary hydrates.
 // vue-jsx-vapor renders a function component, such as `TsrxErrorBoundary`,
 // through one proxy per function, and the app that first makes the proxy
 // decides whether it says the component is a Vapor one. A hydrating app here
-// has no `vaporInteropPlugin`; the test setup's `createVaporApp` installs it,
-// and with it a component the proxy doesn't call a Vapor one mounts as a VDOM
-// component.
+// has no `vaporInteropPlugin` (`Vue.createVaporSSRApp` through the namespace,
+// which the TSRX plugin doesn't rewrite); the test setup's `createVaporApp`
+// installs it, and with it a component the proxy doesn't call a Vapor one
+// mounts as a VDOM component.
 
 const count = ref(0);
 
@@ -75,7 +76,7 @@ async function mount_in(create: typeof createVaporApp, selector: string) {
 async function hydrate(component: unknown, markup: string) {
 	container.innerHTML = markup;
 	const errors: unknown[] = [];
-	const app = createVaporSSRApp(component as Parameters<typeof createVaporSSRApp>[0]);
+	const app = Vue.createVaporSSRApp(component as Parameters<typeof Vue.createVaporSSRApp>[0]);
 	app.config.errorHandler = (error) => {
 		errors.push(error);
 	};

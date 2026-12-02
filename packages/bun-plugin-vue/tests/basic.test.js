@@ -734,6 +734,29 @@ createVaporApp(App).mount('#root');`,
 		}
 	});
 
+	it('installs vaporInteropPlugin on createVaporSSRApp calls', async () => {
+		const dir = await mkdtemp(path.join(os.tmpdir(), 'tsrx-bun-plugin-vue-'));
+		try {
+			const file_path = path.join(dir, 'main.ts');
+			await writeFile(
+				file_path,
+				`import { createVaporSSRApp } from 'vue';
+import App from './App.tsrx';
+
+createVaporSSRApp(App).mount('#root');`,
+			);
+
+			const hooks = setup_plugin(undefined, { target: 'browser', root: dir });
+			const transformed = await load_source(hooks, file_path);
+
+			expect(transformed?.contents).toContain(
+				`const createVaporSSRApp = (...args) => __tsrx_createVaporSSRApp(...args).use(vaporInteropPlugin);`,
+			);
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+	});
+
 	it("loads rewritten modules with Bun's default loader for their extension", async () => {
 		const dir = await mkdtemp(path.join(os.tmpdir(), 'tsrx-bun-plugin-vue-'));
 		try {

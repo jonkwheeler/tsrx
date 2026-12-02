@@ -59,4 +59,47 @@ create(Root);`);
 
 		expect(output).toContain(rewritten_import);
 	});
+
+	// A page that hydrates renders `Suspense` the same way.
+	it('rewrites createVaporSSRApp too', () => {
+		const output = addVaporInteropToCreateVaporApp(
+			"import { createVaporSSRApp } from 'vue';\ncreateVaporSSRApp(App).mount('#root');",
+		);
+
+		expect(output)
+			.toBe(`import { createVaporSSRApp as __tsrx_createVaporSSRApp, vaporInteropPlugin } from 'vue';
+const createVaporSSRApp = (...args) => __tsrx_createVaporSSRApp(...args).use(vaporInteropPlugin);
+createVaporSSRApp(App).mount('#root');`);
+	});
+
+	it('rewrites both factories of one declaration, aliased', () => {
+		const output = addVaporInteropToCreateVaporApp(
+			"import { createVaporApp as mount, createVaporSSRApp as hydrate } from 'vue';\n(ssr ? hydrate : mount)(App);",
+		);
+
+		expect(output)
+			.toBe(`import { createVaporApp as __tsrx_mount, createVaporSSRApp as __tsrx_hydrate, vaporInteropPlugin } from 'vue';
+const mount = (...args) => __tsrx_mount(...args).use(vaporInteropPlugin);
+const hydrate = (...args) => __tsrx_hydrate(...args).use(vaporInteropPlugin);
+(ssr ? hydrate : mount)(App);`);
+	});
+
+	it('rewrites createVaporSSRApp when the module does not parse', () => {
+		const output = addVaporInteropToCreateVaporApp(
+			"const count = <number>value;\nimport { createVaporSSRApp } from 'vue';\ncreateVaporSSRApp(App);",
+		);
+
+		expect(output).toContain(
+			`import { createVaporSSRApp as __tsrx_createVaporSSRApp, vaporInteropPlugin } from 'vue';
+const createVaporSSRApp = (...args) => __tsrx_createVaporSSRApp(...args).use(vaporInteropPlugin);`,
+		);
+	});
+
+	it.each([
+		"import { createVaporSSRApp, vaporInteropPlugin } from 'vue';\ncreateVaporSSRApp(App).use(vaporInteropPlugin);",
+		"import { type createVaporSSRApp } from 'vue';\nexport type X = typeof createVaporSSRApp;",
+		"import * as Vue from 'vue';\nVue.createVaporSSRApp(App);",
+	])('leaves createVaporSSRApp alone in %s', (input) => {
+		expect(addVaporInteropToCreateVaporApp(input)).toBe(input);
+	});
 });

@@ -612,36 +612,41 @@ function FilterAttrsBeside(props: { items: string[]; on: boolean; name: string }
 	</div>
 }
 
+// The hosts are Vapor components: the TSRX plugin installs Vue's interop
+// plugin on `createVaporSSRApp`, which mounts a root without `__vapor` as a
+// VDOM component.
 const besides = [
 	[
 		"what useAttrs() returned in its component's setup",
-		() => <SetupAttrsBeside on={beside.value.on} name={beside.value.name} title="!" />,
+		defineVaporComponent(() => (
+			<SetupAttrsBeside on={beside.value.on} name={beside.value.name} title="!" />
+		)),
 		'<p title="!"><button class="counter">Ann!:0</button>Ann</p>',
 		'<p title="!"><button class="counter">Bo!:0</button>Bo</p>',
 	],
 	[
 		'props beside a list mapped by a helper that calls useAttrs()',
-		() => (
+		defineVaporComponent(() => (
 			<MapHelperBeside
 				items={['a', 'b']}
 				suffix="*"
 				on={beside.value.on}
 				name={beside.value.name}
 			/>
-		),
+		)),
 		'<div suffix="*"><span>a*,b*</span><p><button class="counter">Ann!:0</button>Ann</p></div>',
 		'<div suffix="*"><span>a*,b*</span><p><button class="counter">Bo!:0</button>Bo</p></div>',
 	],
 	[
 		'props beside a list filtered by what useAttrs() returned',
-		() => (
+		defineVaporComponent(() => (
 			<FilterAttrsBeside
 				items={['a', 'b']}
 				skip="b"
 				on={beside.value.on}
 				name={beside.value.name}
 			/>
-		),
+		)),
 		'<div skip="b"><span>a</span><p><button class="counter">Ann!:0</button>Ann</p></div>',
 		'<div skip="b"><span>a</span><p><button class="counter">Bo!:0</button>Bo</p></div>',
 	],

@@ -35,8 +35,8 @@ Bun.plugin(tsrxVue());
 ```
 
 A preload compiles `.tsrx` modules and leaves every other module to Bun. It
-doesn't add `vaporInteropPlugin` to `createVaporApp()` calls, as `Bun.build()`
-does, so install it yourself where you need it:
+doesn't add `vaporInteropPlugin` to `createVaporApp()` and `createVaporSSRApp()`
+calls, as `Bun.build()` does, so install it yourself where you need it:
 
 ```ts
 import { createVaporApp, vaporInteropPlugin } from 'vue';

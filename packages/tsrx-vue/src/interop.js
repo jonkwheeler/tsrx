@@ -5,17 +5,28 @@ import { parseModule } from '@tsrx/core';
 const vue_import_pattern = /import(?!\s+type)\s*\{([\s\S]*?)\}\s*from\s*(['"])vue\2\s*;?/g;
 
 /**
+ * The Vapor app factories whose apps get the interop plugin: `createVaporApp`,
+ * and `createVaporSSRApp`, which hydrates server-rendered markup and renders a
+ * `Suspense` the same way.
+ */
+const app_factories = new Set(['createVaporApp', 'createVaporSSRApp']);
+const app_factory_pattern = /\bcreateVapor(?:SSR)?App\b/;
+
+/**
  * Vue's built-in renderer primitives, including `Suspense`, need Vapor/VDOM
  * interop when mounted from a Vapor app. TSRX can emit `Suspense` for
  * `try/pending`, so bundler plugins use this rewrite to make Vapor app
- * creation install the interop plugin without every app entry point needing to
- * remember it.
+ * creation, `createVaporApp` and `createVaporSSRApp`, install the interop
+ * plugin without every app entry point needing to remember it. Without it, a
+ * hydrating app mounted `Suspense` as a Vapor component with no setup: Vue
+ * warned `Vapor component setup() returned non-block value`, and the `@try`
+ * body never updated.
  *
  * @param {string} source
  * @returns {string}
  */
 export function addVaporInteropToCreateVaporApp(source) {
-	if (!/\bcreateVaporApp\b/.test(source) || !/\bfrom\s*['"]vue['"]/.test(source)) {
+	if (!app_factory_pattern.test(source) || !/\bfrom\s*['"]vue['"]/.test(source)) {
 		return source;
 	}
 
@@ -79,12 +90,12 @@ function add_interop_to_imports(source, program) {
 		for (const specifier of declaration.specifiers) {
 			if (specifier.type !== 'ImportSpecifier') {
 				default_import = slice(source, specifier);
-			} else if (is_value_import(specifier, 'createVaporApp')) {
+			} else if (is_app_factory_import(specifier)) {
 				const wrapped_local = `__tsrx_${specifier.local.name}`;
 				wrappers.push(
 					`const ${specifier.local.name} = (...args) => ${wrapped_local}(...args).use(${interop_local});`,
 				);
-				named_imports.push(`createVaporApp as ${wrapped_local}`);
+				named_imports.push(`${specifier.imported.name} as ${wrapped_local}`);
 			} else {
 				named_imports.push(slice(source, specifier));
 			}
@@ -126,6 +137,19 @@ function is_value_import(specifier, name) {
 		/** @type {{ importKind?: string }} */ (specifier).importKind !== 'type' &&
 		specifier.imported.type === 'Identifier' &&
 		specifier.imported.name === name
+	);
+}
+
+/**
+ * @param {AST.ImportDeclaration['specifiers'][number]} specifier
+ * @returns {specifier is AST.ImportSpecifier & { imported: AST.Identifier }}
+ */
+function is_app_factory_import(specifier) {
+	return (
+		specifier.type === 'ImportSpecifier' &&
+		/** @type {{ importKind?: string }} */ (specifier).importKind !== 'type' &&
+		specifier.imported.type === 'Identifier' &&
+		app_factories.has(specifier.imported.name)
 	);
 }
 
@@ -181,7 +205,7 @@ function add_interop_by_pattern(source) {
 
 		const next_specifiers = specifiers.map((specifier) => {
 			const parsed = parse_import_specifier(specifier);
-			if (parsed?.imported !== 'createVaporApp') {
+			if (!parsed || !app_factories.has(parsed.imported)) {
 				return specifier.trim();
 			}
 
@@ -190,7 +214,7 @@ function add_interop_by_pattern(source) {
 				`const ${parsed.local} = (...args) => ${wrapped_local}(...args).use(${interop_local});`,
 			);
 			import_changed = true;
-			return `createVaporApp as ${wrapped_local}`;
+			return `${parsed.imported} as ${wrapped_local}`;
 		});
 
 		if (!import_changed) {

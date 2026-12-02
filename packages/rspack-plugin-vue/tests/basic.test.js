@@ -203,6 +203,20 @@ createVaporApp(App).mount('#root');`);
 		expect(output).toContain(`createVaporApp(App).mount('#root');`);
 	});
 
+	it('installs vaporInteropPlugin on createVaporSSRApp calls', () => {
+		const output = interopLoader(`import { createVaporSSRApp } from 'vue';
+import App from './App.tsrx';
+
+createVaporSSRApp(App).mount('#root');`);
+
+		expect(output).toContain(
+			`import { createVaporSSRApp as __tsrx_createVaporSSRApp, vaporInteropPlugin } from 'vue';`,
+		);
+		expect(output).toContain(
+			`const createVaporSSRApp = (...args) => __tsrx_createVaporSSRApp(...args).use(vaporInteropPlugin);`,
+		);
+	});
+
 	it('leaves manually installed interop alone', () => {
 		const input = `import { createVaporApp, vaporInteropPlugin } from 'vue';
 import App from './App.tsrx';
